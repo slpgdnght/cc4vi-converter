@@ -1,0 +1,35 @@
+name: Something does not work
+description: Report a fault in the program or a garment that looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not attach custom content, files of the game or saves. A link to the creator's page is enough.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Screenshots help a lot, above all if a garment looks wrong in the game.
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Version of CC4VI Converter
+      description: At the bottom of the left-hand bar.
+    validations: {required: true}
+  - type: input
+    id: runner
+    attributes:
+      label: Runner and version of VISE
+      description: See Settings and Components.
+  - type: textarea
+    id: log
+    attributes:
+      label: errors.log
+      description: "If there is one: Settings, Your library, Open folder. Remove your user name from it."
+      render: text

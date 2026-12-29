@@ -1,0 +1,24 @@
+name: I tried a runner
+description: Tell whether the clothes work with a runner that is not verified yet
+labels: [runner]
+body:
+  - type: input
+    id: runner
+    attributes:
+      label: Runner and its version
+    validations: {required: true}
+  - type: input
+    id: vise
+    attributes:
+      label: Version of VISE
+    validations: {required: true}
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options: [The clothes appear and can be worn, The section appears but the clothes do not, Nothing appears, The game does not start]
+    validations: {required: true}
+  - type: textarea
+    id: details
+    attributes:
+      label: Details and screenshots

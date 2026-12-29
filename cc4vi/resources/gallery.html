@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CC4VI Converter</title>
+<style>
+:root{--back:#f4f4f5;--paper:#fff;--ink:#1c1d22;--soft:#666a75;--line:#d9dae0;--accent:#0b6e75}
+@media(prefers-color-scheme:dark){:root{--back:#16171b;--paper:#212329;--ink:#ececf0;--soft:#a0a4b0;--line:#363943;--accent:#5fc4cc}}
+*{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--ink);font:15px/1.45 "Segoe UI",sans-serif}
+header,main{max-width:1240px;margin:auto;padding:20px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:28px 0 10px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+input,select,button{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+input{flex:1 1 240px}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{padding:0;text-align:left;overflow:hidden;cursor:pointer}.card:hover{border-color:var(--accent)}
+.card img,.none{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:left;background:#dedee0}
+.none{display:grid;place-items:center;color:#555}.text{padding:10px 12px}.text b{display:block}.fact{color:var(--soft);font-size:13px}
+.alert{color:#b3541e;font-size:13px}@media(prefers-color-scheme:dark){.alert{color:#f0a274}}
+dialog{width:min(940px,94vw);max-height:92vh;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:inherit;padding:20px}
+dialog::backdrop{background:#0009}dialog .large{width:100%;border-radius:6px;display:block;margin:12px 0}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.swatches figure{margin:0;font-size:12px;color:var(--soft);text-align:center}
+.swatches img{width:100%;border-radius:5px;display:block}.top{display:flex;justify-content:space-between;gap:12px;align-items:start}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:0 0 14px;font-size:14px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+li{margin:4px 0;overflow-wrap:anywhere}
+</style></head><body>
+<header><h1 id="heading"></h1><div class="fact" id="total"></div>
+<div class="filters"><input id="search" type="search">
+<select id="category"><option value=""></option></select>
+<select id="who"><option value=""></option><option>Jason</option><option>Lucia</option></select>
+<select id="state"><option value=""></option></select></div></header>
+<main id="list"></main><dialog id="sheet"></dialog>
+<script>
+const D=/*DATA*/null,T=D.text,$=i=>document.getElementById(i)
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+for(const c of D.categories)if(D.garments.some(p=>p.category===c))$('category').append(el('option',{textContent:c}))
+for(const s of new Set(D.garments.map(p=>p.state)))$('state').append(el('option',{textContent:s}))
+document.documentElement.lang=D.language;$('heading').textContent=T.title;$('search').placeholder=T.search;$('search').ariaLabel=T.search
+for(const[i,k]of[['category',T.all_categories],['who',T.everyone],['state',T.all_states]]){$(i).options[0].textContent=k;$(i).ariaLabel=k}
+const path=(p,f)=>`garments/${p.id}/${f}.jpg`,two=n=>String(n).padStart(2,'0'),count=n=>n+' '+(n===1?T.colour:T.colours)
+function open_(p){
+ const f=$('sheet'),facts=[[T.category,p.category],[T.who,p.characters],[T.creator,p.creator||T.unknown],[T.original,p.original],[T.state,p.state],[T.detail,p.detail],[T.note,p.note],[T.triangles,p.triangles||''],[T.texture,p.texture],[T.id,p.id]]
+ f.replaceChildren(el('div',{className:'top'},el('h2',{textContent:p.name,style:'margin:0'}),el('button',{textContent:T.close,onclick:()=>f.close()})))
+ if(p.shown.length)f.append(el('img',{className:'large',src:path(p,'cover'),alt:p.name}))
+ const dl=el('dl');for(const[a,b]of facts)if(b)dl.append(el('dt',{textContent:a}),el('dd',{textContent:b}))
+ f.append(dl,el('div',{className:'swatches'},...p.shown.map(n=>el('figure',{},el('img',{src:path(p,two(n)),alt:T.colour+' '+n,loading:'lazy'}),String(n)))))
+ f.showModal();f.scrollTop=0}
+function paint(){
+ const q=$('search').value.toLowerCase().trim(),c=$('category').value,j=$('who').value,s=$('state').value
+ const v=D.garments.filter(p=>(!c||p.category===c)&&(!j||p.characters.includes(j))&&(!s||p.state===s)&&(!q||[p.name,p.creator,p.original,p.file].join(' ').toLowerCase().includes(q)))
+ $('total').textContent=`${v.length} / ${D.garments.length} ${T.garments}, ${v.reduce((a,p)=>a+p.variants,0)} ${T.colours}`
+ const L=$('list');L.replaceChildren()
+ for(const k of D.categories){const g=v.filter(p=>p.category===k);if(!g.length)continue
+  L.append(el('h2',{textContent:`${k} (${g.length})`}),el('div',{className:'grid'},...g.map(p=>el('button',{className:'card',onclick:()=>open_(p)},p.shown.length?el('img',{src:path(p,'cover'),alt:'',loading:'lazy'}):el('div',{className:'none',textContent:T.no_preview}),el('div',{className:'text'},el('b',{textContent:p.name}),el('span',{className:'fact',textContent:`${count(p.variants)} · ${p.characters}`}),el('div',{className:p.alert?'alert':'fact',textContent:p.state}))))))}
+ if(!v.length)L.append(el('p',{textContent:D.garments.length?T.no_match:T.empty}))
+ if(D.aside.length)L.append(el('h2',{textContent:`${T.files} (${D.aside.length})`}),el('ul',{},...D.aside.map(a=>el('li',{textContent:`${a.file}: ${a.detail||a.state}`}))))}
+for(const i of['search','category','who','state'])$(i).addEventListener('input',paint);paint()
+</script></body></html>

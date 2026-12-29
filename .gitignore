@@ -1,0 +1,17 @@
+# The user's library: garments, files of the game, settings, backups of saves
+/data/
+*.package
+# Environments, caches and builds
+/.venv/
+/build/
+__pycache__/
+*.py[cod]
+# Shortcuts, logs and system files
+*.lnk
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/
+.claude/
