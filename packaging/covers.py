@@ -1,4 +1,5 @@
-"""Makes the header of the README and the picture GitHub shows when the page is shared (Settings, Social preview).
+"""Makes the header of the README, the picture GitHub shows when the page is shared (Settings, Social preview), and the
+banner and icon for mod lists.
 
 Run it after `screenshots.py`. The logo needs a dark background of its own: its 4 is white and its shadows are black.
 """
@@ -44,14 +45,26 @@ def main():
     cover, mark = background(1280, 640), logo(400)
     cover.paste(mark, (70, 70), mark)
     write(cover, 70, 104 + mark.height, 46)
-    shot = Image.open(IMAGES / "library.png").convert("RGB").resize((880, 550), Image.LANCZOS)
+    shot = Image.open(IMAGES / "library.png").convert("RGB").resize((978, 550), Image.LANCZOS)
     shape = Image.new("L", shot.size, 0)
-    ImageDraw.Draw(shape).rounded_rectangle((0, 0, 879, 549), 16, fill=255)
+    ImageDraw.Draw(shape).rounded_rectangle((0, 0, 977, 549), 16, fill=255)
     shadow = Image.new("L", cover.size, 0)
-    ImageDraw.Draw(shadow).rounded_rectangle((594, 60, 1474, 610), 16, fill=170)
+    ImageDraw.Draw(shadow).rounded_rectangle((594, 60, 1572, 610), 16, fill=170)
     cover.paste("black", (0, 0), shadow.filter(ImageFilter.GaussianBlur(18)))
     cover.paste(shot, (590, 48), shape)
     cover.save(IMAGES / "social-preview.png", optimize=True)
+
+    # Lists of mods cut the edges and put labels in the corners: everything goes in the middle.
+    banner, mark = background(1280, 720), logo(440)
+    banner.paste(mark, ((1280 - mark.width) // 2, 118), mark)
+    draw = ImageDraw.Draw(banner)
+    for text, y, font, size, colour in (("CC4VI Converter", 480, "segoeuib.ttf", 68, "white"),
+                                        ("Sims 4 custom clothing, ready to wear in GTA VI", 568, "segoeui.ttf", 32, "#ffd9cc")):
+        draw.text((640, y), text, font=ImageFont.truetype(FONTS / font, size), fill=colour, anchor="mm")
+    banner.save(IMAGES / "banner.png", optimize=True)
+    icon, mark = background(256, 256), logo(206)
+    icon.paste(mark, (25, (256 - mark.height) // 2), mark)
+    icon.save(IMAGES / "icon.png", optimize=True)
 
 
 if __name__ == "__main__":

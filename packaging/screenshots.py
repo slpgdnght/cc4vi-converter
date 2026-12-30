@@ -12,6 +12,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
 def main(folder):
     os.environ["CC4VI_DATA"] = folder
+    os.environ["QT_SCALE_FACTOR"] = "1.2"  # 1600x900 comes out as 1920x1080
     from PySide6.QtGui import QSurfaceFormat
     from PySide6.QtWidgets import QApplication
     from cc4vi import paths, runners, settings
@@ -39,6 +40,7 @@ def main(folder):
     paths.DATA = pathlib.Path("C:/Users/You/AppData/Local/CC4VI Converter/data")  # only for the label
     window = Window()
     window.show()
+    window.setFixedSize(1600, 900)  # Windows would shorten it to fit the screen
 
     def wait(seconds=1.5):
         end = time.time() + seconds
