@@ -127,7 +127,7 @@ def extract(game, target=BODIES):
                     [str(TOOL), "--exe", str(exe), "convert", f"{packs}/{archive}.rpf", "-o", folder,
                      "--join", f"{entry}.zdd", "--skeleton", f"{packs}/{SKELETONS}.rpf/{skeleton}.zft", "--overwrite"],
                     capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
-                    creationflags=subprocess.CREATE_NO_WINDOW)
+                    env=paths.VICERPF_ENV, creationflags=subprocess.CREATE_NO_WINDOW)
                 files = list(pathlib.Path(folder).rglob(f"{entry}*.glb"))
                 if done.returncode or len(files) != 1:
                     raise Problem("error.vicerpf", said=(done.stderr or done.stdout).strip()[-200:])

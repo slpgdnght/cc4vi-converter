@@ -100,7 +100,7 @@ class Garment(NamedTuple):
 
 def vicerpf(game, *arguments):
     done = subprocess.run([str(VICERPF), "--exe", str(game / EXE), *map(str, arguments)],
-                          capture_output=True, stdin=subprocess.DEVNULL, timeout=300,
+                          capture_output=True, stdin=subprocess.DEVNULL, timeout=300, env=paths.VICERPF_ENV,
                           creationflags=subprocess.CREATE_NO_WINDOW)
     if done.returncode:
         raise Problem("error.vicerpf", said=done.stderr.decode("utf-8", "replace").strip()[-300:])

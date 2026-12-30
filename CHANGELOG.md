@@ -2,6 +2,11 @@
 
 The text under each version is published as the notes of its release.
 
+## 1.1.1
+- Fixed "vicerpf could not read the game: --join: no model of ... matches" when preparing the game files. It happened to
+  those who have a name list of vicerpf on their computer (#1).
+- In Collections, the chosen one no longer loses its number of garments.
+
 ## 1.1.0
 First public version.
 

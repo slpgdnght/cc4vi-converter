@@ -1,18 +1,21 @@
 """Conversion tests. The last ones use a real .package if there is one in the folder."""
 import hashlib
 import json
+import os
 import pathlib
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from cc4vi.converter import atlas, casp, convert, fitting, skeleton, textures  # noqa: E402
+from cc4vi.converter import atlas, bodies, casp, convert, fitting, skeleton, textures, wardrobe  # noqa: E402
 from test_inventory import fake_casp  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -184,6 +187,23 @@ class ConversionTest(unittest.TestCase):
         out = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
         self.assertGreater(((out * normal[faces].mean(1)).sum(1) > 0).mean(), 0.95)
         self.assertEqual(hashlib.sha256(REAL[0].read_bytes()).digest(), before)
+
+
+class NameList(unittest.TestCase):
+    def test_vicerpf_runs_without_the_name_list_of_the_user(self):
+        """With a list, vicerpf matches by name and what is asked for by number is not found (issue 1)."""
+        done = subprocess.CompletedProcess([], 1, b"", b"stop here")
+        with tempfile.TemporaryDirectory() as folder:
+            game = pathlib.Path(folder)
+            for name in ("game_scarlett_master.exe", "packs.rpf", "tool.exe"):
+                (game / name).touch()
+            with mock.patch.object(subprocess, "run", return_value=done) as run:
+                with self.assertRaises(ValueError):
+                    wardrobe.vicerpf(game, "ls")
+                done.stderr = "stop here"
+                with mock.patch.object(bodies, "TOOL", game / "tool.exe"), self.assertRaises(ValueError):
+                    bodies.extract(game, game / "bodies")
+        self.assertEqual([call.kwargs["env"]["VICERPF_NAMES"] for call in run.call_args_list], [os.devnull] * 2)
 
 
 if __name__ == "__main__":

@@ -52,5 +52,8 @@ ERROR_LOG = DATA / "errors.log"
 
 MODMEE = TOOLS / "modmee-0.43.8/modmee_garment.exe"
 VICERPF = TOOLS / "vicerpf-0.17.0/vicerpf.exe"
+# vicerpf shows and matches entries by name if the user has a name list of their own. Here they are always asked for by
+# number, so it runs without any list.
+VICERPF_ENV = {**os.environ, "VICERPF_NAMES": os.devnull}
 TEXTURE_SCRIPTS = TOOLS / "vise-scripts/scripts/stream-texture"
 GAME_EXE = "game_scarlett_master.exe"
