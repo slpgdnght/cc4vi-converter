@@ -5,7 +5,8 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QButtonGroup, QComboBox, QFileDialog, QRadioButton, QVBoxLayout, QWidget
 
-from cc4vi import localization, paths, runners, settings
+from cc4vi import VERSION, localization, paths, runners, settings
+from cc4vi.components import updates
 from cc4vi.converter import catalog
 from cc4vi.interface.widgets import button, card, clear, column, label, page, row, scroll
 from cc4vi.localization import said, t
@@ -34,11 +35,16 @@ class SettingsPage(QWidget):
         data_line.setStretch(0, 1)
         if paths.DATA_CAN_CHANGE:
             data_line.addWidget(window.heavy(button(t("button.choose_folder"), self.choose_data)))
+        self.version = label(t("updates.this", version=VERSION), wrap=True)
+        version_line = row(self.version, window.heavy(button(t("updates.check"), self.look_for_update)))
+        version_line.setStretch(0, 1)
         layout.addWidget(scroll(column(
             card(label(t("settings.language"), "title"), row(window.heavy(self.languages), None)),
             card(label(t("settings.game"), "title"), label(t("settings.game_about"), "soft", True), game_line),
             card(label(t("settings.runner"), "title"), runner_line, self.runners_),
-            card(label(t("storage.title"), "title"), label(t("storage.about"), "soft", True), data_line), None, gap=12)), 1)
+            card(label(t("storage.title"), "title"), label(t("storage.about"), "soft", True), data_line),
+            card(label(t("updates.title"), "title"), label(t("updates.about"), "soft", True), version_line), None,
+            gap=12)), 1)
         self.show_runners()
 
     def opened(self):
@@ -46,6 +52,21 @@ class SettingsPage(QWidget):
 
     def refresh(self):
         pass
+
+    def look_for_update(self):
+        self.window_.run(t("updates.checking"), lambda _: updates.newer(), self.offer_update, True)
+
+    def offer_update(self, release):
+        if not release:
+            self.version.setText(t("updates.up_to_date", version=VERSION))
+            return
+        self.version.setText(t("updates.found", version=release.version, current=VERSION))
+        if not updates.installed():
+            if self.window_.ask(t("updates.title"), t("updates.open_page", version=release.version), t("updates.open")):
+                QDesktopServices.openUrl(QUrl(updates.PAGE))
+        elif self.window_.ask(t("updates.title"), t("updates.confirm", version=release.version), t("updates.install")):
+            self.window_.run(t("updates.title"), lambda report: updates.start_installer(release, report),
+                             lambda _: self.window_.close(), True)
 
     def change_language(self):
         """The whole window is built again in the new language."""

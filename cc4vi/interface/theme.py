@@ -1,6 +1,6 @@
 """Colours, style sheet and icons of the window. Everything comes from the logo: white, black, orange to red, and pink."""
 from PySide6.QtCore import QByteArray, Qt
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtGui import QFontDatabase, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 from cc4vi import paths
@@ -91,6 +91,23 @@ QProgressBar::chunk {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:
 QSplitter::handle {{ background: transparent; }}
 QToolTip {{ background: {CARD}; color: {TEXT}; border: 1px solid {LINE}; padding: 4px; }}
 """
+# Titles and main buttons take the user's own font, if the library has one. None comes with the program: most fonts that
+# look like the game's may not be passed on.
+TITLED = "QLabel#heading, QLabel#title, QPushButton#nav, QPushButton#main"
+
+
+def style(fonts=None):
+    """The style sheet, with the font files of the `fonts` folder. Needs the application to exist."""
+    families = []
+    for file in sorted((fonts or paths.DATA / "fonts").glob("*")):
+        if file.suffix.lower() in (".ttf", ".otf"):
+            families += QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(file)))
+    if not families:
+        return STYLE
+    family = min(families, key=lambda name: (len(name), name))  # the plain one, not "Condensed" or "Medium"
+    return STYLE + f'{TITLED} {{ font-family: "{family}"; }}\n'
+
+
 SHAPES = {  # drawn on a 24 x 24 grid
     "library": "M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-1 2-7 2-8 0z",
     "collections": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",

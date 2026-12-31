@@ -70,6 +70,9 @@ PAINTED = "0xFCEF23E3"  # palette that leaves the print's colours as they are
 STATE = ("_0x41ACF8EB", "_0xEAD733FC", "_0xD689B17F", "_0x9D1000D8")  # model, print, relief, material
 SECTION = "Sims CC"
 SWATCH = 0x4CE70E1D  # thumbnail of the game used as mould
+# Underwear is worn apart from the body: the layers of the game's bras and panties, each with every zone the game's
+# own records hide of it. No game record hides these two and nothing else, so the mod adds its own ("bare").
+UNDERWEAR = {"0x397A7C2F": "ff03f00180000000" + "0" * 48, "0x2904DB44": "ff0ff00180010000" + "0" * 48}
 PEOPLE = {"jason": 0x072B3FF4, "lucia": 0xD058819F}
 
 
@@ -88,6 +91,9 @@ class Garment(NamedTuple):
     place: str = "tops"    # key of PLACES
     entry: pathlib.Path | None = None    # garment saved by fitting.save, which gives the model
     picture: pathlib.Path | None = None  # print already laid out; otherwise that of the fit
+    # What the game hides under it: "" as with the usual record, "all" next to nothing of the body, "bare" the same
+    # and the underwear too, "hips" only the hips and thighs, as under shorts.
+    under: str = ""
 
     @property
     def item(self):
@@ -140,9 +146,89 @@ OWN_STATE = """
             </Item>"""
 
 
-def kit_record(donor, garment, picture, relief):
+def family(table, ident):
+    """A record and those it inherits from, nearest first."""
+    out, seen = [], set()
+    while ident != "0x00000000" and ident not in seen:
+        seen.add(ident)
+        start, end = record(table, f"\n{' ' * 10}<_0x65121749>{ident}<", " " * 8)
+        out.append(table[start:end])
+        ident = re.search(r"<_0x080EEC39>(0x\w+)<", out[-1])[1]
+    return out
+
+
+def parent_for(garment):
+    """The game record that gives the hidden zones the garment asks for, or None to keep its own."""
+    places = PLACES[garment.who]
+    if garment.under in ("all", "bare"):
+        found = places[garment.place].get("open")
+        return f"0x{bare_ident(found, 0):08X}" if found and garment.under == "bare" else found
+    if garment.under == "hips" and garment.place == "pants":
+        return places["shorts"]["base"]
+    return None
+
+
+def bare_ident(source, step):
+    """The item number of the mod's copy of a game record that also hides the underwear."""
+    return int.from_bytes(dgtex.mm3_64(f"cc4vi_bare_{source}_{step}").to_bytes(8, "little")[:4], "little")
+
+
+def add_bare(table, parent):
+    """Adds copies of the "open" record of a game garment and of the one it inherits from, the latter hiding the
+    underwear. The game's own records stay as they are.
+    """
+    start, end = record(table, f"\n{' ' * 10}<_0x65121749>{parent}<", " " * 8)
+    root = re.search(r"<_0x080EEC39>(0x\w+)<", table[start:end])[1]
+    root_start, root_end = record(table, f"\n{' ' * 10}<_0x65121749>{root}<", " " * 8)
+    hidden, found = re.subn(r'(<_0x35FF19D7 n=)"\d+">.*?(</_0x35FF19D7>)', lambda m: (
+        f'{m[1]}"{len(UNDERWEAR)}">' + "".join(
+            f'\n<Item type="_0x00000102">\n<_0x6098A50E>{layer}</_0x6098A50E>\n'
+            f'<_0x063FA3F2 hex="1">{zones}</_0x063FA3F2>\n</Item>' for layer, zones in UNDERWEAR.items())
+        + f"\n{m[2]}"), table[root_start:root_end], flags=re.S)
+    if not found:
+        raise Problem("error.unexpected", what="underwear record")
+    for text, at, fields in ((hidden, root_end, (("_0x65121749", f"0x{bare_ident(parent, 1):08X}"),)),
+                             (table[start:end], end, (("_0x65121749", f"0x{bare_ident(parent, 0):08X}"),
+                                                      ("_0x080EEC39", f"0x{bare_ident(parent, 1):08X}")))):
+        for field, value in fields:
+            text = swap(text, field, value)
+        table = append_record(table, at, ["\n" + text.replace("<Item ", '<Item new="1" ', 1)])
+        if at == root_end and root_end < start:  # the first copy moved the other record
+            start, end = record(table, f"\n{' ' * 10}<_0x65121749>{parent}<", " " * 8)
+    return table
+
+
+def append_record(table, at, new):
+    """Puts records after the one ending at `at`: each counts in the list it goes in."""
+    size = re.compile(r'n="(\d+)"').search(table, table.rfind("<_0x593BC9C3 n=", 0, at))
+    return table[:size.start(1)] + str(int(size[1]) + len(new)) + table[size.end(1):at] + "".join(new) + table[at:]
+
+
+def open_record(table, usual, parent):
+    """The usual record, inheriting the hidden zones from another game garment.
+
+    The hidden zones come from the records above and can only be added to, never removed. Only the parent changes:
+    vicerpf accepts a new record only if it has the shape of one that exists. Also returns the states that the new
+    parent has and the record lacks, which would otherwise show the parent's model.
+    """
+    above = family(table, parent)
+    have = set(re.findall(r"<_0x3EADDCD7>(\w+)<", usual))
+    missing = [state for state in dict.fromkeys(x for text in above for x in re.findall(r"<_0x3EADDCD7>(\w+)<", text))
+               if state not in have]
+    return swap(usual, "_0x080EEC39", parent), missing
+
+
+def kit_record(donor, garment, picture, relief, states=None):
     text = donor.replace("<Item ", '<Item new="1" ', 1)
-    states = [] if garment.donor else PLACES[garment.who][garment.place].get("states", [])
+    if states is None:
+        states = [] if garment.donor else PLACES[garment.who][garment.place].get("states", [])
+    elif states:
+        end = "\n          </_0xEBACF18C>"
+        if text.count(end) != 1:
+            raise Problem("error.unexpected", what=f"open record of {garment.place}")
+        have = len(re.findall(r"<_0x3EADDCD7>", text))
+        text = swap_count(text, have + len(states)).replace(end, "".join(map(OWN_STATE.format, states)) + end)
+        states = []
     if states:
         empty = '<_0xEBACF18C n="0" />'
         if text.count(empty) != 1:
@@ -157,6 +243,13 @@ def kit_record(donor, garment, picture, relief):
             ("_0xAB5D2A85", 0), ("_0xE13EBAF8", "0x00000000"), *garment.fields):
         text = swap(text, field, value, every=field in STATE)  # the same in every variant
     return text
+
+
+def swap_count(text, count):
+    changed, found = re.subn(r'<_0xEBACF18C n="\d+">', f'<_0xEBACF18C n="{count}">', text)
+    if found != 1:
+        raise Problem("error.unexpected", what="list of states")
+    return changed
 
 
 def thumb_record(template, garment, picture):
@@ -184,15 +277,20 @@ def record(table, mark, indent):
 
 
 def add_kits(table, garments, pictures, relief):
-    count = re.compile(r'n="(\d+)"')
+    for who, place in dict.fromkeys((g.who, g.place) for g in garments if g.under == "bare" and not g.donor):
+        found = PLACES[who][place].get("open")
+        if found:
+            table = add_bare(table, found)
     for base in dict.fromkeys(g.base for g in garments):
         start, end = record(table, f"\n{' ' * 10}<_0x65121749>{base}<", " " * 8)
-        new = ["\n" + kit_record(table[start:end], garment, picture, relief)
-               for garment, picture in zip(garments, pictures) if garment.base == base]
-        # Each record counts in the list its base is in.
-        size = count.search(table, table.rfind("<_0x593BC9C3 n=", 0, start))
-        table = (table[:size.start(1)] + str(int(size[1]) + len(new)) + table[size.end(1):end]
-                 + "".join(new) + table[end:])
+        new = []
+        for garment, picture in zip(garments, pictures):
+            if garment.base != base:
+                continue
+            parent = None if garment.donor else parent_for(garment)
+            donor, states = open_record(table, table[start:end], parent) if parent else (table[start:end], None)
+            new.append("\n" + kit_record(donor, garment, picture, relief, states))
+        table = append_record(table, end, new)
     return table
 
 

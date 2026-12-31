@@ -11,7 +11,7 @@ from PIL import Image
 
 from cc4vi import paths, runners, settings
 from cc4vi.converter import (
-    atlas, casp, catalog, convert, dbpf, fitting, glb, mod_install, naming, retouching, textures, wardrobe)
+    atlas, bodies, casp, catalog, convert, dbpf, fitting, glb, mod_install, naming, retouching, textures, wardrobe)
 from cc4vi.localization import Problem, t
 
 MOD = paths.OUTPUT / "mods/sims_cc"
@@ -228,6 +228,59 @@ def saved_entry(job):
     return entry if entry and entry.is_dir() else None
 
 
+# What is shown under a garment, kept in the library: "all" the body and, under a dress or a one-piece, no underwear.
+BODY_CHOICES = ("auto", "all", "underwear", "hips", "full")
+
+
+def body_choices(row, who):
+    """Those that make a difference for this garment: it depends on the game records of its wardrobe section."""
+    try:
+        place = place_of(row)
+    except Problem:
+        return ()
+    if "open" not in wardrobe.PLACES[who].get(place, {}):
+        return ()
+    only = {"hips": "pants", "underwear": "dresses"}
+    return tuple(c for c in BODY_CHOICES if only.get(c, place) == place)
+
+
+def body_setting(row, who):
+    return json.loads(row["adjustments"] or "{}").get("body", {}).get(who, "auto")
+
+
+def set_body_setting(library, ident, who, choice):
+    row = garment(library, ident)
+    kept = json.loads(row["adjustments"] or "{}")
+    kept["body"] = kept.get("body", {}) | {who: choice}
+    with catalog.connect(library) as base, base:
+        base.execute("UPDATE garments SET adjustments=? WHERE id=?", (json.dumps(kept), ident))
+
+
+def under(row, who, place, job):
+    """What the game has to hide under the garment (`Garment.under`): what the user chose or, by its shape, what
+    leaves no skin missing. A dress or one-piece that shows the body takes the underwear off too, if it covers the
+    trunk as a top does.
+    """
+    choice = body_setting(row, who)
+    if choice != "auto":
+        given = {"full": "", "underwear": "all", "all": "bare" if place == "dresses" else "all"}
+        return given.get(choice, choice)
+    body = bodies.load(who)
+    if place not in bodies.COVERAGE or body is None:
+        return ""
+    fitted = fitting.read_fit((job / "fit.mgf").read_bytes())
+
+    def enough(low, high, share):
+        return bodies.covered(body, fitted.position, fitted.faces, low, high) >= share
+
+    if enough(*bodies.COVERAGE[place]):
+        return ""
+    # Trousers that stop short of the ankle but cover the hips and thighs still have to hide them.
+    if place == "pants" and enough(*bodies.HIPS_AND_THIGHS):
+        return "hips"
+    return "bare" if place == "dresses" and enough(*bodies.COVERAGE["tops"]) else "all"
+
+
 def build(library, report=quiet, shirts=None):
     """Creates the mod with everything chosen, in `output/mods/sims_cc`. Returns how many garments it holds.
 
@@ -252,10 +305,12 @@ def build(library, report=quiet, shirts=None):
             with _heavy:
                 entry = fitting.save(job, replace=True)
             (job / "saved.txt").write_text(entry.relative_to(fitting.PLUGINS).as_posix(), encoding="utf-8")
+        row = garment(library, ident)
+        hidden = under(row, who, place, job)
         for choice in members:
             garments.append(wardrobe.Garment(
                 choice["key"], item_name(row, choice, len(members) == 1), job, who=who, place=place, entry=entry,
-                model=f"simscc_{ident}_{who}_full",
+                model=f"simscc_{ident}_{who}_full", under=hidden,
                 picture=variant_picture(library, ident, who, choice["variant"])))
     report(t("progress.tables"))
     with _heavy:

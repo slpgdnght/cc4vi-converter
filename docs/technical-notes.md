@@ -27,7 +27,14 @@ Four values were wrong at once; the last one settled it. Do not change them with
 ## Hidden body
 Each clothing record inherits masks of the body zones it covers. If skin is missing around a garment, its base record
 covers more than the garment. The skirt uses 0x39293480 for that reason. Lucia's shorts base hides 18 torso zones: low-rise
-shorts may show the same gap. Skirt and shoe records need one state per state of their parent (`states`).
+shorts may show the same gap. A skirt record needs one state per state of its parent (`states`); shoes start from records
+that already bring them, because vicerpf only accepts a new record with the shape of an existing one.
+
+Zones are only ever added down the chain of records, so they cannot be cleared. When a garment leaves skin in sight
+(`bodies.covered`, or **Body under it** in **Adjust**), its record is the usual one with another parent: `open` in
+`places.json`, which hides next to nothing, or the shorts record for short trousers.
+Bras (`0x2904DB44`) and panties (`0x397A7C2F`) are layers of their own, apart from the body. Under a one-piece the mod
+hides them with two records of its own (`add_bare`), since no game record hides them and nothing else. Lucia's tops, jackets and skirts have no better parent than their own.
 
 ## Fitting
 - The shape is fitted with a plain texture: with the print, Modmee splits the triangles around it and dents the cloth.

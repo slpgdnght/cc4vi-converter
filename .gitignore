@@ -1,6 +1,9 @@
 # The user's library: garments, files of the game, settings, backups of saves
 /data/
 *.package
+# Fonts are each user's own (data/fonts): their licences rarely allow sharing them
+*.ttf
+*.otf
 # Environments, caches and builds
 /.venv/
 /build/

@@ -163,6 +163,41 @@ def _on_line(points, corners):
     return near
 
 
+# Heights (metres over the hips) that a garment of each place is expected to cover, and how much of the skin there has
+# to be under cloth for the game to hide the body as with the original garments.
+COVERAGE = {"tops": (-0.05, 0.35, 0.75), "jackets": (-0.05, 0.35, 0.75), "shorts": (-0.05, 0.05, 0.85),
+            "dresses": (-0.25, 0.10, 0.80), "pants": (-0.85, -0.65, 0.60)}
+HIPS_AND_THIGHS = (-0.35, 0.05, 0.80)
+TRUNK_AND_THIGHS = ("pelvis", "spine", "thigh", "hip", "butt", "stomach", "calf", "knee")
+
+
+def covered(body, position, faces, low, high):
+    """Share of the skin of the trunk and thighs, between two heights, that has cloth right over it."""
+    known = {joaat(n): n.lower() for n in body.names}
+    main = body.bone[np.arange(len(body.bone)), body.weight.argmax(1)]
+    trunk = np.array([any(k in known.get(int(b), "") for k in TRUNK_AND_THIGHS) for b in main])
+    at = np.flatnonzero(trunk & (body.position[:, 1] >= low) & (body.position[:, 1] < high))[::4]
+    if not len(at):
+        return 1.0
+    normal = np.asarray(body.normal[at], float)
+    start = body.position[at] - normal * 0.015  # from just under the skin, outwards
+    triangle = np.asarray(position, float)[faces]
+    a, first, second = triangle[:, 0], triangle[:, 1] - triangle[:, 0], triangle[:, 2] - triangle[:, 0]
+    hit = np.zeros(len(at), bool)
+    for i in range(0, len(at), 64):  # Moller-Trumbore, a few rays at a time
+        ray = normal[i:i + 64][:, None]
+        p = np.cross(ray, second[None])
+        det = (first[None] * p).sum(-1)
+        inverse = 1 / np.where(np.abs(det) < 1e-12, np.inf, det)
+        t = start[i:i + 64][:, None] - a[None]
+        u = (t * p).sum(-1) * inverse
+        q = np.cross(t, first[None])
+        v = (ray * q).sum(-1) * inverse
+        far = (second[None] * q).sum(-1) * inverse
+        hit[i:i + 64] = ((u >= 0) & (v >= 0) & (u + v <= 1) & (far > 0) & (far < 0.12)).any(1)
+    return float(hit.mean())
+
+
 def pushes(body, position, bone, weight):
     """Where and how far each zone moves each point. Works for skin and for clothes alike.
 

@@ -1,7 +1,7 @@
 """External programs the converter runs. Each is pinned to the version that was tested: newer ones are only announced."""
 import zipfile
 
-from cc4vi import paths
+from cc4vi import paths, runners
 from cc4vi.components import base
 from cc4vi.localization import Problem
 
@@ -9,11 +9,34 @@ VISE_RAW = "https://raw.githubusercontent.com/letilav0/VISE/v1.2.1/"
 
 
 class Tool(base.Component):
-    """Files that come in one download. `files`: {name in the download: (path under tools, sha256)}."""
+    """Files that come in one download. `files`: {name in the download: (path under tools, sha256)}.
 
-    def __init__(self, ident, name, version, files, release=None, repository="", asset=""):
-        self.id, self.name, self.version = ident, name, version
+    `installed_in`: where the user may already have them, inside the folder of the runner or of the game.
+    """
+
+    def __init__(self, ident, name, version, files, release=None, repository="", asset="", installed_in=""):
+        self.id, self.name, self.version, self.installed_in = ident, name, version, installed_in
         self.files, self.release, self.repository, self.asset = files, release, repository, asset
+
+    def copies(self):
+        """The files the user already has that are the very same ones: ({name: file}, folders with other builds)."""
+        found, others = {}, []
+        if not self.installed_in:
+            return found, others
+        runner, game = runners.current(), runners.game_folder()
+        roots = [*((runner.home, runner.folder) if runner else ()), *([game] if game else [])]
+        for folder in dict.fromkeys(root / self.installed_in for root in roots):
+            for name, (_, digest) in self.files.items():
+                file = folder / name.rsplit("/", 1)[-1]
+                try:
+                    if name not in found and file.is_file():
+                        if base.sha256(file) == digest:
+                            found[name] = file
+                        elif file.suffix == ".exe":
+                            others.append(folder)
+                except OSError:
+                    pass
+        return found, others
 
     def status(self):
         newest = base.known_release(self.id)
@@ -21,7 +44,13 @@ class Tool(base.Component):
         here = {path: paths.TOOLS / path for path, _ in self.files.values()}
         gone = [p for p, file in here.items() if not file.is_file()]
         if len(gone) == len(here):
-            return base.Status("missing", "", latest, (), ("install",))
+            found, others = self.copies()
+            if len(found) == len(self.files):
+                folder = next(iter(found.values())).parent
+                facts = (["tool.have_copy", {"folder": str(folder)}],)
+            else:
+                facts = tuple(["tool.other_copy", {"folder": str(folder)}] for folder in others[:1])
+            return base.Status("missing", "", latest, facts, ("install",))
         wrong = gone + [p for p, digest in self.files.values() if p not in gone and base.sha256(here[p]) != digest]
         if wrong:
             return base.Status("damaged", self.version, latest, (["tool.wrong", {"files": ", ".join(wrong)}],), ("repair",))
@@ -33,8 +62,11 @@ class Tool(base.Component):
             base.remember(self.id, base.release(self.repository, self.asset))
 
     def do(self, action, report):
+        found, _ = self.copies()
         data = {}
-        if self.release:
+        if len(found) == len(self.files):  # checked again below, like a download
+            data = {name: file.read_bytes() for name, file in found.items()}
+        elif self.release:
             package = base.download(self.release, report)
             with zipfile.ZipFile(package) as archive:
                 data = {name: archive.read(name) for name in self.files}
@@ -60,7 +92,8 @@ MODMEE = Tool(
     base.Release("0.43.8", "https://github.com/Modmee/modmee-character-editor/releases/download/v0.43.8/"
                  "ModmeeCharacterEditor-0.43.8-Universal.zip", 6543208,
                  "9653fe935576b6983a50a16c2d3bd29a132bf4c6e68c0f8c8b9a781cfc1a391f"),
-    "Modmee/modmee-character-editor", r"ModmeeCharacterEditor-(\d+(?:\.\d+)+)-Universal\.zip")
+    "Modmee/modmee-character-editor", r"ModmeeCharacterEditor-(\d+(?:\.\d+)+)-Universal\.zip",
+    installed_in="plugins/modmee_core")
 VICERPF = Tool(
     "vicerpf", "vicerpf", "0.17.0",
     {"vicerpf-v0.17.0-windows-x64/vicerpf.exe":

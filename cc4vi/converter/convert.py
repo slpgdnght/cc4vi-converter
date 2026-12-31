@@ -10,7 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from cc4vi.converter import casp, dbpf, geom, glb, preview, skeleton, textures
+from cc4vi.converter import casp, dbpf, geom, glb, naming, preview, skeleton, textures
 from cc4vi.localization import Problem
 
 WORKERS = 4  # each process takes a few hundred MB
@@ -66,6 +66,7 @@ def convert(source, output, limit, first=0, step=1, only=None, elsewhere={}, pic
         for key in entries:
             if key[0] == dbpf.CASP:
                 part = casp.parse(load(key))
+                part = part._replace(body_type=naming.worn_on_top(part.body_type, part.name, source.stem))
                 if casp.classify(part.body_type)[0] == "clothing" and part.age_gender & 0x70:
                     parts.append((key[2], part))
         if not parts:

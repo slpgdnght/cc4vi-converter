@@ -164,7 +164,15 @@ class LibraryPage(QWidget):
             form.addRow(t(f"fit.{field}"), line)
             self.sliders[field] = slider, steps
         self.notes = label("", "soft", True)
+        self.under = QComboBox(toolTip=t("fit.body_tip"))
+        self.under.activated.connect(self.keep_body_setting)
+        form.addRow(t("fit.body"), self.under)
         return column(form, button(t("fit.reset"), self.reset_sliders), self.notes, None, margin=4)
+
+    def keep_body_setting(self):
+        if not self.filling and self.row:
+            engine.set_body_setting(self.library, self.row["id"], self.who(), self.under.currentData())
+            self.row = engine.garment(self.library, self.row["id"])
 
     def build_retouch(self):
         self.tool, grid, self.tool_hint = QButtonGroup(self), QGridLayout(), label("", "soft", True)
@@ -365,6 +373,12 @@ class LibraryPage(QWidget):
             blocked = str(error)
         self.tell_about(blocked)
         self.set_sliders(engine.adjust_of(garment, who))
+        choices = engine.body_choices(garment, who)
+        self.under.clear()
+        for choice in choices or ("auto",):
+            self.under.addItem(t(f"fit.body_{choice}"), choice)
+        self.under.setCurrentIndex(max(self.under.findData(engine.body_setting(garment, who)), 0))
+        self.under.setEnabled(bool(choices))
         self.set_physique(settings.load()["physique"].get(who, {}))
         self.sliders["waist"][0].setEnabled(engine.KINDS.get(garment["body"]) == "top")
         marked = {c["variant"] for c in engine.chosen(self.library) if c["garment"] == garment["id"] and c["who"] == who}

@@ -50,7 +50,7 @@ If you would rather not install anything, download **CC4VI.Converter.Portable.zi
 4. Close the game and, in **In game**, press **Install in the game**.
 5. In the game, open the wardrobe of Jason or Lucia and look for **Sims CC** in each kind of clothing.
 
-Do not save your game until you see that everything is right. The [guide](docs/usage.md) explains each step.
+To update, press **Check for updates** in **Settings**. Do not save your game until you see that everything is right. The [guide](docs/usage.md) explains each step.
 
 ## Runners
 The clothes are loaded by [VISE](https://github.com/letilav0/VISE), which works inside your runner.
@@ -58,6 +58,7 @@ The clothes are loaded by [VISE](https://github.com/letilav0/VISE), which works 
 | Runner | State |
 |---|---|
 | VODKA-Continued | **Verified in the game**, with VISE 1.2.1 |
+| Vodka Reborn | A user reports that the clothes show up, with VISE 1.2.2. Choose its folder under *Other runner* |
 | VODKA, Darner, LARP / LARPCity, Tequila | The program knows them, but nobody has confirmed the clothes in the game yet |
 | Others | You can choose their folder by hand. Not verified |
 
@@ -66,7 +67,7 @@ If you try one, [tell us how it went](../../issues/new/choose).
 ## What has been seen in the game
 | | Seen working | Not checked yet |
 |---|---|---|
-| Clothes | T-shirts, pants, boots, dresses, skirts | Jackets, shorts, low shoes, garments retouched by hand |
+| Clothes | T-shirts, pants, jackets, boots, low shoes, dresses, skirts | Shorts, garments retouched by hand, taking the underwear off under one-pieces |
 | Textures | The usual ones (RLE2) | LRLE, only tried with our own test images |
 
 It does not convert hair, accessories, hats, make-up or tattoos, and it does not edit UVs.
@@ -78,6 +79,8 @@ It does not convert hair, accessories, hats, make-up or tattoos, and it does not
 | The **Sims CC** section does not appear | Open **Components**: VISE has to say *Working* after opening the game once. Then see **In game** |
 | A garment does not appear, or part of the body is missing | Do not save. Take it off, untick it and [report it](../../issues/new/choose) |
 | Skin shows through the cloth | Turn up **Looseness** or **Size** in *Fit*, or use *Inflate* in *Retouch* |
+| You want your own font for the titles | Put the `.ttf` or `.otf` files in a `fonts` folder inside your library (*Settings* → *Your library*) and start again |
+| Parts of the character disappear, or skin goes through the cloth | Change **Body under it** in *Adjust* and install in the game again |
 | The print looks blurry | Raise *Texture detail* in the game. With the graphics memory full, the game lowers it by itself |
 | The antivirus complains | Programs packed like this one sometimes cause false alarms. Check the file against `SHA256SUMS.txt` |
 | My library is empty after moving it | **Settings → Your library → Choose folder** |

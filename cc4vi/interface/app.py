@@ -66,7 +66,7 @@ def main():
     app.setApplicationName(NAME)
     app.setQuitOnLastWindowClosed(True)
     app.setStyle("Fusion")
-    app.setStyleSheet(theme.STYLE)
+    app.setStyleSheet(theme.style())
     try:
         if not paths.FROZEN and paths.DATA == paths.ROOT / "data":
             migration.migrate()

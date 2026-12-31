@@ -101,6 +101,7 @@ def read(path, elsewhere, target):
                 continue
             try:
                 part = casp.parse(load(key))
+                part = part._replace(body_type=naming.worn_on_top(part.body_type, part.name, path.stem))
             except ValueError as error:
                 skipped[json.dumps(message(error))] += 1
                 continue

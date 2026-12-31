@@ -4,8 +4,10 @@ import json
 import os
 import pathlib
 import re
+import ssl
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from typing import NamedTuple
@@ -66,10 +68,37 @@ def older(version, than):
 def open_url(url):
     if not url.startswith("https://"):
         raise Problem("error.download", said=url)
+    context = ssl.create_default_context()
+    # Python 3.13 also rejects root certificates that Windows accepts, as those that many antivirus programs add.
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
     try:
-        return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=30)
+        return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=30,
+                                      context=context)
     except (urllib.error.URLError, OSError) as error:
-        raise Problem("error.download", said=str(getattr(error, "reason", error))) from None
+        reason = getattr(error, "reason", error)
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            return open_with_windows(url)
+        raise Problem("error.download", said=str(reason)) from None
+
+
+def open_with_windows(url):
+    """The same, with the curl that comes with Windows: it checks certificates as the rest of the system does, and
+    gets from Microsoft the ones this computer does not have yet."""
+    curl = pathlib.Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32/curl.exe"
+    file = tempfile.TemporaryFile()
+    try:
+        done = subprocess.run([str(curl), "--silent", "--show-error", "--fail", "--location", "--proto", "=https",
+                               "--proto-redir", "=https", "--user-agent", AGENT, "--connect-timeout", "30",
+                               "--max-time", "600", url], stdout=file, stderr=subprocess.PIPE,
+                              stdin=subprocess.DEVNULL, timeout=620, creationflags=subprocess.CREATE_NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        file.close()
+        raise Problem("error.download", said=str(error)) from None
+    if done.returncode:
+        file.close()
+        raise Problem("error.download", said=done.stderr.decode("utf-8", "replace").strip()[-300:])
+    file.seek(0)
+    return file
 
 
 def release(repository, asset):

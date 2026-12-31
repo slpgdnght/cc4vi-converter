@@ -20,6 +20,7 @@ WORDS = (
     (TOPS, "t-shirt tee shirt top hoodie sweater sweatshirt blouse tank polo vest jersey pullover turtleneck"))
 GARMENT_WORDS = {word: category for category, words in WORDS for word in words.split()}
 BODY = {5: DRESSES, 6: TOPS, 7: PANTS, 8: SHOES}
+NOT_CLOTHES_SLOTS = {2, 0x24, 0x2A}  # hair, and socks and tights, which have their own handling
 FITS = {5: ({DRESSES, COATS, OTHER}), 6: {TOPS, COATS}, 7: {PANTS, SKIRTS}, 8: {SHOES}}
 NOUN = {TOPS: "Top", PANTS: "Pants", COATS: "Jacket", DRESSES: "Dress", SKIRTS: "Skirt", SHOES: "Shoes",
         OTHER: "Outfit"}
@@ -49,6 +50,18 @@ def category(body_type, tags, title):
     if votes:
         return votes[0]
     return OTHER if tags & UNDERWEAR else BODY[body_type]
+
+
+def worn_on_top(body_type, part_name, title):
+    """Some creators put a jacket in the slot of a hat or an accessory, to wear it over another top. Those are read as
+    tops: the internal name still says it is one, and the file name says jacket or coat.
+    """
+    if body_type in FITS or body_type in NOT_CLOTHES_SLOTS or not re.search(r"(?:^|_)[a-z]{0,2}[mfu]?Top(?:_|$)",
+                                                                            part_name):
+        return body_type
+    named = [GARMENT_WORDS.get(w.lower()) or GARMENT_WORDS.get(w.lower() + "s") for w in words(title)]
+    named = [c for c in named if c]
+    return 6 if named and named[-1] == COATS else body_type
 
 
 def creator(part_name, stem):
